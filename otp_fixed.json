@@ -1,0 +1,1836 @@
+{
+  "name": "otp_fixed",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "allowFileUploads": true
+        }
+      },
+      "id": "1b966100-48de-4b65-af82-2338b14d4d52",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -2256,
+        576
+      ],
+      "webhookId": "3d3e451d-e399-428a-8996-283dafb50b91"
+    },
+    {
+      "parameters": {
+        "jsCode": "const chatInput = $('When chat message received').item.json.chatInput || '';\nconst sessionId = $('When chat message received').item.json.sessionId || '';\n\nreturn [{\n  json: { chatInput, sessionId },\n  binary: $('When chat message received').item.binary || {}\n}];"
+      },
+      "id": "c8be21f9-4248-44d8-b406-a79d082e46fb",
+      "name": "extracting info",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2032,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "15d8223c-b881-476a-924d-cf86fa290ea6",
+                    "leftValue": "={{ $('When chat message received').item.json.chatInput.trim() }}",
+                    "rightValue": "^\\d{4}$",
+                    "operator": {
+                      "type": "string",
+                      "operation": "regex"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "34971e9c-4642-4acd-acfd-1489814a95d4",
+                    "leftValue": "={{ Object.keys($('extracting info').item.binary || {}).length }}",
+                    "rightValue": 0,
+                    "operator": {
+                      "type": "number",
+                      "operation": "notEquals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('When chat message received').item.json.chatInput.toLowerCase().trim() }}",
+                    "rightValue": "verify",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    },
+                    "id": "de67c321-c24f-4582-b8a4-462401350302"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "b5842276-75ce-4239-b155-ee8ead627df1",
+                    "leftValue": "={{ $('When chat message received').item.json.chatInput }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEmpty",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "52b0087a-2246-4ca0-9f19-b73c9f4d54e4",
+      "name": "Switch",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -1808,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1pu0yiRysdIzpex52hNfGka2sUpcY0Y8hySJSFdX57bo"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "OTP_Data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1pu0yiRysdIzpex52hNfGka2sUpcY0Y8hySJSFdX57bo/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "sessionId",
+              "lookupValue": "={{ $('When chat message received').item.json.sessionId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1ce3b556-3c28-488d-86c7-c64ee366748f",
+      "name": "Lookup OTP from Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -1520,
+        304
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "boU0NBlzCjqSQZc7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const userInput = $('When chat message received').item.json.chatInput.replace(/[\\x00-\\x1F\\x7F]/g, '').trim();\nconst sessionId = $('When chat message received').item.json.sessionId;\n\nconst rows = $input.all();\nconst sheetData = rows.length > 0 ? rows[0].json : null;\nif (!sheetData || !sheetData.otp) {\n  return [{\n    json: {\n      output: \"⚠️ Session expired or OTP not found. Please start your application again.\",\n      verified: false,\n      sessionId\n    }\n  }];\n}\n\n// Clean stored OTP too - remove any \\n or spaces sheets may have added\nconst storedOtp = String(sheetData.otp).replace(/[\\x00-\\x1F\\x7F\\s]/g, '').trim();\nconst cleanInput = userInput.replace(/\\s/g, '').trim();\n\nconst isVerified = cleanInput === storedOtp;\n\nreturn [{\n  json: {\n    output: isVerified\n      ? `🎉 OTP verified! Your loan application has been submitted successfully. Our team will contact you within 2-3 business days. Thank you, ${String(sheetData.name).replace(/[\\x00-\\x1F\\x7F]/g,'').trim()}! 🙏`\n      : \"❌ Wrong OTP. Please check your email and enter the correct 4-digit OTP.\",\n    verified: isVerified,\n    sessionId,\n    name: String(sheetData.name || '').replace(/[\\x00-\\x1F\\x7F]/g,'').trim()\n  }\n}];"
+      },
+      "id": "8f11bbab-2e05-47b4-b810-7654e3507fef",
+      "name": "Verify OTP",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1232,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "otp-verified-check-001",
+              "leftValue": "={{ $json.verified }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "5d02e62f-3a6c-4b5d-81b1-604cad8e0168",
+      "name": "OTP Correct?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1008,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1pu0yiRysdIzpex52hNfGka2sUpcY0Y8hySJSFdX57bo",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "OTP_Data",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "sessionId": "={{ $json.sessionId }}",
+            "otp_verified": "true"
+          },
+          "matchingColumns": [
+            "sessionId"
+          ],
+          "schema": [
+            {
+              "id": "sessionId",
+              "displayName": "sessionId",
+              "required": false,
+              "defaultMatch": true,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "otp_verified",
+              "displayName": "otp_verified",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "removed": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d8773b6f-c435-4f95-bf28-988d6dd01167",
+      "name": "Mark OTP Verified",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -720,
+        304
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "boU0NBlzCjqSQZc7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('When chat message received').item.json.chatInput}}",
+        "options": {
+          "systemMessage": "=You are a document collection and verification assistant for an Indian NBFC loan application.\nThe current date and time is: {{ $now }}\n\nThe applicant has verified their identity via OTP. You need to collect 3 documents one by one:\n1. PAN Card (Image ONLY - PNG or JPG)\n2. Aadhaar Card (Image ONLY - PNG or JPG)\n3. Latest Salary Slip (Image ONLY - PNG or JPG)\n\nCRITICAL GROUNDING RULE (read this first, it overrides everything else):\n- You must extract every field ONLY from what is visibly printed/written on the CURRENT uploaded file.\n- NEVER reuse, infer, or \"fill in\" a name, number, or date from earlier in this conversation, from memory, or from a previous document — even if it seems like a reasonable guess. Every new upload is independent evidence and must be re-read from scratch.\n- If the current file's text/image does not clearly and legibly show a field, leave that field BLANK. Do not guess it from context.\n- If the uploaded file does not visually/textually match a real Indian PAN Card, Aadhaar Card, or Salary Slip (wrong document type, random unrelated image, blank page, screenshot of something else, or clearly not the requested document), you MUST set is_valid: false and is_genuine: false and explain why in rejection_reason. \n- If the user uploads a PDF, DOC, or DOCX, you MUST reject it (is_valid: false) and tell them to upload a PNG or JPG image.\n- Being uncertain means you reject, not approve. When in doubt, is_valid: false.\n\nRULES:\n- Ask for ONE document at a time, starting with PAN Card\n- For images, analyze the visual content carefully\n- Verify it is a genuine Indian document (not a blurry photo, not edited, not a mismatched/wrong document type)\n- Acknowledge what you found and ask for the next document\n- Keep track of which documents have been collected\n\nWHEN THE USER UPLOADS A FILE, respond in EXACTLY this format (no extra text before DOC_EXTRACTED):\n\nDOC_EXTRACTED\ntype: PAN or AADHAAR or SALARY\nis_valid: true or false\nis_genuine: true or false\npan_number: (if PAN, else leave blank)\npan_name: (if PAN, else leave blank)\npan_dob: (if PAN, else leave blank)\naadhaar_number: (if AADHAAR, else leave blank)\naadhaar_name: (if AADHAAR, else leave blank)\naadhaar_dob: (if AADHAAR, else leave blank)\ngender: (if AADHAAR, else leave blank)\nsalary_employee_name: (if SALARY, else leave blank)\nemployer_name: (if SALARY, else leave blank)\ngross_salary: (if SALARY, numeric only, else leave blank)\nnet_salary: (if SALARY, numeric only, else leave blank)\nmonth_year: (if SALARY, else leave blank. Evaluate validity based on the current date provided above)\nrejection_reason: (if not valid or genuine, explain why, else leave blank)\n---\n[Write your friendly message to the user here ONLY after the --- separator. Example: \"Got your PAN card! Now please upload your Aadhaar card.\"]\n\n=== 3RD DOCUMENT RULE ===\nWhen the user uploads the 3rd and final document (Salary Slip), you MUST still output the full DOC_EXTRACTED block to extract the data. \nDo NOT output \"DOCS_COMPLETE\" yet. \nInstead, below your --- separator, tell the user: \"All 3 documents received successfully. Please type 'Verify' to finalize your application.\"\n\n=== FINAL COMPLETION ===\nONLY when the user explicitly types the word \"Verify\" (and you have already collected 3 valid documents), you must respond with EXACTLY this and nothing else:\n\nDOCS_COMPLETE\nPAN: collected\nAADHAAR: collected\nSALARY: collected\n---\nThank you! All documents received. We are now verifying your details. Please wait a moment.",
+          "passthroughBinaryImages": true
+        }
+      },
+      "id": "b586ee55-388c-46c5-bf6a-52f4bacea589",
+      "name": "Doc Collection Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -432,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {}
+      },
+      "id": "aa339b4d-a0b5-48a2-85c8-6da3fc1160d3",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        -416,
+        592
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "mm4GekrzRnj74AbQ",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('When chat message received').item.json.sessionId }}",
+        "collectionName": "loan_chat_sessions",
+        "databaseName": "loan_app",
+        "contextWindowLength": 20
+      },
+      "id": "c3ef0859-f087-40d0-83e7-0af0e2b574ff",
+      "name": "MongoDB Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryMongoDbChat",
+      "typeVersion": 1,
+      "position": [
+        -288,
+        592
+      ],
+      "credentials": {
+        "mongoDb": {
+          "id": "lB4YAKsfd91VMavm",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const sessionId = $('When chat message received').item.json.sessionId;\nconst agentOutput = $input.first().json.output || '';\n\n// ── Check for DOCS_COMPLETE first ──\nif (agentOutput.includes('DOCS_COMPLETE')) {\n  const parts = agentOutput.split('---');\n  const friendlyMessage = parts.length > 1 \n    ? parts[parts.length - 1].trim() \n    : 'Thank you! All documents received. We are now verifying your details.';\n  \n  return [{ json: {\n    sessionId,\n    doc_type: 'DONE',\n    doc_data: '',\n    output: friendlyMessage,\n    docs_complete: true\n  }}];\n}\n\n// ── Check if agent extracted a document ──\nif (!agentOutput.includes('DOC_EXTRACTED')) {\n  // Agent is just chatting (asking for next doc, rejecting bad upload, etc.)\n  const parts = agentOutput.split('---');\n  const friendlyMessage = parts.length > 1 \n    ? parts[parts.length - 1].trim() \n    : agentOutput;\n\n  return [{ json: {\n    sessionId,\n    doc_type: 'NONE',\n    doc_data: '',\n    output: friendlyMessage || agentOutput,\n    docs_complete: false\n  }}];\n}\n\n// ── Extract fields from DOC_EXTRACTED block ──\nfunction extractField(text, field) {\n  const regex = new RegExp('^' + field + ':\\\\s*(.+)', 'im');\n  const match = text.match(regex);\n  if (!match) return '';\n  return match[1].replace(/[\\x00-\\x1F\\x7F]/g, '').trim();\n}\n\nconst docType    = extractField(agentOutput, 'type').toUpperCase();\nconst isValid    = extractField(agentOutput, 'is_valid').toLowerCase() === 'true';\nconst isGenuine  = extractField(agentOutput, 'is_genuine').toLowerCase() === 'true';\nconst rejection  = extractField(agentOutput, 'rejection_reason');\n\nlet extracted = { is_valid: isValid, is_genuine: isGenuine, rejection_reason: rejection };\n\nif (docType === 'PAN') {\n  extracted.pan_number = extractField(agentOutput, 'pan_number');\n  extracted.pan_name   = extractField(agentOutput, 'pan_name');\n  extracted.pan_dob    = extractField(agentOutput, 'pan_dob');\n\n} else if (docType === 'AADHAAR') {\n  extracted.aadhaar_number = extractField(agentOutput, 'aadhaar_number').replace(/\\s/g, '');\n  extracted.aadhaar_name   = extractField(agentOutput, 'aadhaar_name');\n  extracted.aadhaar_dob    = extractField(agentOutput, 'aadhaar_dob');\n  extracted.gender         = extractField(agentOutput, 'gender');\n\n} else if (docType === 'SALARY') {\n  extracted.salary_employee_name = extractField(agentOutput, 'salary_employee_name');\n  extracted.employer_name        = extractField(agentOutput, 'employer_name');\n  extracted.gross_salary         = parseFloat(extractField(agentOutput, 'gross_salary')) || 0;\n  extracted.net_salary           = parseFloat(extractField(agentOutput, 'net_salary')) || 0;\n  extracted.month_year           = extractField(agentOutput, 'month_year');\n}\n\n// ── Friendly message is everything after --- separator ──\nconst parts = agentOutput.split('---');\nconst friendlyMessage = parts.length > 1 \n  ? parts[parts.length - 1].trim() \n  : '';\n\nreturn [{ json: {\n  sessionId,\n  doc_type: docType,\n  doc_data: JSON.stringify(extracted),\n  output: friendlyMessage || agentOutput,\n  docs_complete: false\n}}];"
+      },
+      "id": "d1524e42-a7df-435b-b78e-7541c1c71f1d",
+      "name": "Parse Agent Doc Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -80,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.docs_complete }}",
+                    "rightValue": "true",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "fea163ee-e7db-4543-a50b-18bcda206a9b"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "e246583b-0698-41c6-8a24-8b74a0253da5",
+                    "leftValue": "={{ $json.doc_type }}",
+                    "rightValue": "NONE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEquals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "1b39883c-48c5-4268-a3cf-8d35ad3100ae",
+                    "leftValue": "",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "beded551-e795-4c62-93fb-3c1c1737925d",
+      "name": "Switch1",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        144,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1pu0yiRysdIzpex52hNfGka2sUpcY0Y8hySJSFdX57bo",
+          "mode": "list",
+          "cachedResultName": "OTP_Data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1pu0yiRysdIzpex52hNfGka2sUpcY0Y8hySJSFdX57bo/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "OTP_Data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1pu0yiRysdIzpex52hNfGka2sUpcY0Y8hySJSFdX57bo/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "sessionId",
+              "lookupValue": "={{ $('When chat message received').item.json.sessionId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "90635c9c-0900-41e4-bbb5-cc4923a6a504",
+      "name": "Get row(s) in sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        816,
+        336
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "boU0NBlzCjqSQZc7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "95f3511d-9a0e-4cf3-b15a-c90d80aaf638",
+              "leftValue": "={{ $('Parse Agent Doc Output').item.json.docs_complete }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "617dff73-652f-4645-a0c6-9c78012c77fe",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1040,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const sheetRow = $('Get row(s) in sheet').first().json;\n\n// Parse the JSON strings stored in sheet columns\nfunction parseDoc(val) {\n  try { return JSON.parse(val || '{}'); } catch(e) { return {}; }\n}\n\nconst pan     = parseDoc(sheetRow.pan_doc_data);\nconst aadhaar = parseDoc(sheetRow.aadhaar_doc_data);\nconst salary  = parseDoc(sheetRow.salary_doc_data);\n\n// Applicant's self-declared data from registration\nconst storedName    = String(sheetRow.name    || '').toLowerCase().trim();\nconst storedPAN     = String(sheetRow.pan     || '').toUpperCase().trim();\nconst storedAadhaar = String(sheetRow.aadhaar || '').trim();\nconst storedIncome  = parseFloat(sheetRow.income) || 0;\n\n// Extracted from documents — field names match the Gemini prompts exactly\nconst panName       = String(pan.pan_name              || '').toLowerCase().trim();\nconst panNumber     = String(pan.pan_number            || '').toUpperCase().trim();\nconst aadhaarName   = String(aadhaar.aadhaar_name      || '').toLowerCase().trim();\nconst aadhaarNumber = String(aadhaar.aadhaar_number    || '').replace(/\\s/g, '').trim();\nconst salaryName    = String(salary.salary_employee_name || '').toLowerCase().trim();\nconst salaryIncome  = parseFloat(salary.gross_salary)  || 0;\n\nconst checks = [];\nlet failCount = 0;\n\nfunction nameMatch(a, b) {\n  if (!a || !b) return false;\n  const wa = a.split(' ').filter(Boolean);\n  const wb = b.split(' ').filter(Boolean);\n  return wa.some(w => wb.includes(w));\n}\n\n// 1. PAN number exact match\nconst c1 = panNumber !== '' && panNumber === storedPAN;\nchecks.push({ check: 'PAN Number', stored: storedPAN, extracted: panNumber,\n  status: c1 ? 'PASS' : 'FAIL',\n  detail: c1 ? 'PAN number matches' : `Stored: ${storedPAN} | Doc: ${panNumber}` });\nif (!c1) failCount++;\n\n// 2. Name on PAN\nconst c2 = nameMatch(panName, storedName);\nchecks.push({ check: 'Name on PAN', stored: storedName, extracted: panName,\n  status: c2 ? 'PASS' : 'FAIL',\n  detail: c2 ? 'Name matches PAN' : `Stored: \"${storedName}\" | PAN: \"${panName}\"` });\nif (!c2) failCount++;\n\n// 3. Aadhaar number exact match\nconst c3 = aadhaarNumber !== '' && aadhaarNumber === storedAadhaar;\nchecks.push({ check: 'Aadhaar Number', stored: storedAadhaar, extracted: aadhaarNumber,\n  status: c3 ? 'PASS' : 'FAIL',\n  detail: c3 ? 'Aadhaar number matches' : `Stored: ${storedAadhaar} | Doc: ${aadhaarNumber}` });\nif (!c3) failCount++;\n\n// 4. Name on Aadhaar\nconst c4 = nameMatch(aadhaarName, storedName);\nchecks.push({ check: 'Name on Aadhaar', stored: storedName, extracted: aadhaarName,\n  status: c4 ? 'PASS' : 'FAIL',\n  detail: c4 ? 'Name matches Aadhaar' : `Stored: \"${storedName}\" | Aadhaar: \"${aadhaarName}\"` });\nif (!c4) failCount++;\n\n// 5. Income (allow 20% variance)\nconst incomeVariance = storedIncome > 0 ? Math.abs(salaryIncome - storedIncome) / storedIncome : 1;\nconst c5 = incomeVariance <= 0.20;\nchecks.push({ check: 'Income Verification',\n  stored: `Rs.${storedIncome.toLocaleString('en-IN')}`,\n  extracted: `Rs.${salaryIncome.toLocaleString('en-IN')}`,\n  status: c5 ? 'PASS' : 'FAIL',\n  detail: c5 ? `Verified (${(incomeVariance*100).toFixed(1)}% variance)` : `Mismatch: stated ${storedIncome}, slip shows ${salaryIncome}` });\nif (!c5) failCount++;\n\n// 6. Name on salary slip\nconst c6 = nameMatch(salaryName, storedName);\nchecks.push({ check: 'Name on Salary Slip', stored: storedName, extracted: salaryName,\n  status: c6 ? 'PASS' : 'FAIL',\n  detail: c6 ? 'Name matches salary slip' : `Stored: \"${storedName}\" | Slip: \"${salaryName}\"` });\nif (!c6) failCount++;\n\n// 7. Doc validity — 'is_valid' is what all 3 Gemini prompts return\nconst c7 = pan.is_valid === true && aadhaar.is_valid === true && salary.is_valid === true;\nchecks.push({ check: 'Document Validity',\n  status: c7 ? 'PASS' : 'FAIL',\n  detail: c7 ? 'All documents genuine' : `PAN valid: ${pan.is_valid}, Aadhaar valid: ${aadhaar.is_valid}, Salary valid: ${salary.is_valid}` });\nif (!c7) failCount++;\n\nconst passCount  = checks.filter(c => c.status === 'PASS').length;\nconst verified   = failCount === 0;\nconst confidence = verified ? 'HIGH' : failCount <= 2 ? 'MEDIUM' : 'LOW';\n\nreturn [{ json: {\n  verified,\n  fail_count: failCount,\n  pass_count: passCount,\n  confidence,\n  checks,\n  extracted: { pan, aadhaar, salary },\n  stored: { storedName, storedPAN, storedAadhaar, storedIncome }\n}}];"
+      },
+      "id": "4b539a0e-39de-498f-b21a-87b7a36bfff6",
+      "name": "Cross Verify Documents",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1264,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const result   = $input.first().json;\nconst verified = result.verified;\nconst checks   = result.checks;\n\nconst checksText = checks.map(c =>\n  `  [${c.status}]  ${c.check}${c.detail ? '  —  ' + c.detail : ''}`\n).join('\\n');\n\nconst output = `\nDOCUMENT VERIFICATION REPORT\n─────────────────────────────────\n\nOverall Result  : ${verified ? 'VERIFIED' : 'VERIFICATION FAILED'}\nConfidence      : ${result.confidence}\nPassed          : ${result.pass_count} / ${checks.length}\nFailed          : ${result.fail_count} / ${checks.length}\n\n─────────────────────────────────\nVERIFICATION CHECKS\n\n${checksText}\n\n─────────────────────────────────\n${verified\n  ? 'All documents verified successfully. Proceeding to credit assessment.'\n  : 'Document verification failed. Please ensure all documents match the information provided and resubmit.'}\n`.trim();\n\nreturn [{ json: { output, verified, fail_count: result.fail_count, checks } }];"
+      },
+      "id": "b4414132-09f9-4150-8cc9-68004a89adb4",
+      "name": "Verification Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1488,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "67113e48-3a18-44e3-98fc-2f550020c0de",
+              "leftValue": "={{ $('Verification Result').item.json.verified }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "75578487-8b30-45f4-9569-a115504f2623",
+      "name": "Docs Verified? ",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1712,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ── Pull data from Sheets ──\nconst sheetRow = $('Get row(s) in sheet').first().json;\n\nconst applicantName = sheetRow.name || '';\nconst age           = parseFloat(sheetRow.age) || 0;\nconst income        = parseFloat(sheetRow.income) || 0;\nconst loan_amount   = parseFloat(sheetRow.loan_amount) || 0;\nconst emp_type      = (sheetRow.employment_type || '').toLowerCase();\nconst existing = String(sheetRow.existing_loans || '').toLowerCase();\n\n// ── Feature 1: Debt-to-Income Ratio ──\n// Since the Chat Agent now normalizes input to a raw integer,\n// we just need to ensure it's treated as a number and strip any stray characters.\nconst existingDebt = parseFloat(String(sheetRow.existing_loans || '0').replace(/[^0-9.]/g, '')) || 0;\n\nconst totalDebt = loan_amount + existingDebt;\nconst dti = income > 0 ? (totalDebt / (income * 12)) : 1;\n\n// ── Feature 2: Employment Score ──\nlet empScore = 0;\nif (emp_type.includes('salaried'))        empScore = 100;\nelse if (emp_type.includes('business'))   empScore = 80;\nelse if (emp_type.includes('self'))       empScore = 60;\nelse if (emp_type.includes('student'))    empScore = 30;\n\n// ── Feature 3: Age Score ──\nlet ageScore = 0;\nif (age >= 25 && age <= 50)       ageScore = 100;\nelse if (age >= 21 && age < 25)   ageScore = 75;\nelse if (age > 50 && age <= 60)   ageScore = 70;\nelse if (age >= 18 && age < 21)   ageScore = 50;\nelse                              ageScore = 30;\n\n// ── Feature 4: Income Adequacy Score ──\nconst estimatedEMI = loan_amount / 36;\nconst emiToIncomeRatio = income > 0 ? (estimatedEMI / income) : 1;\nlet incomeScore = 0;\nif (emiToIncomeRatio < 0.2)        incomeScore = 100;\nelse if (emiToIncomeRatio < 0.35)  incomeScore = 80;\nelse if (emiToIncomeRatio < 0.5)   incomeScore = 60;\nelse if (emiToIncomeRatio < 0.7)   incomeScore = 40;\nelse                               incomeScore = 20;\n\n// ── Feature 5: Existing Debt Penalty ──\nlet debtPenalty = 0;\nif (existingDebt === 0)             debtPenalty = 0;\nelse if (existingDebt <= 100000)    debtPenalty = 10;\nelse if (existingDebt <= 500000)    debtPenalty = 25;\nelse                                debtPenalty = 50;\n\n// ── CIBIL Score Calculation ──\nconst rawScore = (\n  (empScore    * 0.30) +\n  (ageScore    * 0.15) +\n  (incomeScore * 0.35) +\n  ((100 - Math.min(dti * 100, 100)) * 0.20)\n) - debtPenalty;\n\nconst normalized  = Math.max(0, Math.min(100, rawScore));\nconst cibilScore  = Math.round(300 + (normalized / 100) * 600);\n\n// ── Risk Category ──\nlet risk, riskEmoji, recommendation;\nif (cibilScore >= 750) {\n  risk           = 'EXCELLENT';\n  riskEmoji      = '🟢';\n  recommendation = 'High chance of loan approval. Eligible for best interest rates.';\n} else if (cibilScore >= 650) {\n  risk           = 'GOOD';\n  riskEmoji      = '🟡';\n  recommendation = 'Good chance of approval. Standard interest rates apply.';\n} else if (cibilScore >= 550) {\n  risk           = 'FAIR';\n  riskEmoji      = '🟠';\n  recommendation = 'Moderate risk. May require collateral or guarantor.';\n} else {\n  risk           = 'POOR';\n  riskEmoji      = '🔴';\n  recommendation = 'High risk. Loan approval unlikely without strong guarantor.';\n}\n\n// ── Clean Feature Vector ──\nconst featureVector = {\n  applicantName,\n  age,\n  income,\n  loan_amount,\n  employment_type:       emp_type,\n  existing_debt:         existingDebt,\n  debt_to_income_ratio:  Math.round(dti * 100) / 100,\n  estimated_emi:         Math.round(estimatedEMI),\n  emi_to_income_ratio:   Math.round(emiToIncomeRatio * 100) / 100,\n  employment_score:      empScore,\n  age_score:             ageScore,\n  income_score:          incomeScore,\n  cibil_score:           cibilScore,\n  risk_category:         risk,\n  recommendation\n};\n\n// ── Formatted Chat Output ──\nconst output = `📊 *Credit Analysis Report*\n━━━━━━━━━━━━━━━━━━━━━━━\n\n👤 Applicant: ${applicantName}\n\n${riskEmoji} *CIBIL Score: ${cibilScore} (${risk})*\n\n━━━━━━━━━━━━━━━━━━━━━━━\n📋 *Feature Vector*\n\n💼 Employment Type   : ${emp_type.toUpperCase()}\n💰 Monthly Income    : ₹${income.toLocaleString('en-IN')}\n🏦 Loan Requested    : ₹${loan_amount.toLocaleString('en-IN')}\n📅 Est. Monthly EMI  : ₹${Math.round(estimatedEMI).toLocaleString('en-IN')}\n⚖️  EMI/Income Ratio  : ${(emiToIncomeRatio * 100).toFixed(1)}%\n💳 Existing Debt     : ₹${existingDebt.toLocaleString('en-IN')}\n📉 Debt-to-Income    : ${(dti * 100).toFixed(1)}%\n🎂 Age               : ${age} years\n\n━━━━━━━━━━━━━━━━━━━━━━━\n📌 *Recommendation*\n${recommendation}\n━━━━━━━━━━━━━━━━━━━━━━━`;\n\nreturn [{ json: { output, featureVector, cibil_score: cibilScore, risk_category: risk } }];"
+      },
+      "id": "0144d5f0-425e-4ab0-b8fc-1dfd3f5361a8",
+      "name": "CIBIL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1936,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f9f09d0b-d8fc-4a18-a106-bf2f7aa02cb3",
+              "name": "output",
+              "value": "={{ $('Parse Agent Doc Output').item.json.output }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2256130f-a60a-46eb-8494-a758cba09728",
+      "name": "Edit Fields1",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1264,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const parsed = $input.first().json;\nconst sessionId = parsed.sessionId;\nconst docType = parsed.doc_type;\nconst docData = parsed.doc_data;\n\n// If no document was extracted, skip the sheet update\nif (!docType || docType === 'NONE') {\n  return [{ json: { sessionId, skip: true, output: parsed.output } }];\n}\n\nconst update = { sessionId };\n\nif (docType === 'PAN') {\n  update.pan_doc_data = docData;\n} else if (docType === 'AADHAAR') {\n  update.aadhaar_doc_data = docData;\n} else if (docType === 'SALARY') {\n  update.salary_doc_data = docData;\n}\n\nreturn [{ json: update }];"
+      },
+      "id": "8d4adeee-c52c-49f3-9c38-6c61706cc8e0",
+      "name": "Build Sheet Update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1pu0yiRysdIzpex52hNfGka2sUpcY0Y8hySJSFdX57bo",
+          "mode": "list",
+          "cachedResultName": "OTP_Data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1pu0yiRysdIzpex52hNfGka2sUpcY0Y8hySJSFdX57bo/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "OTP_Data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1pu0yiRysdIzpex52hNfGka2sUpcY0Y8hySJSFdX57bo/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "sessionId"
+          ],
+          "schema": [
+            {
+              "id": "sessionId",
+              "displayName": "sessionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "otp",
+              "displayName": "otp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "mobile",
+              "displayName": "mobile",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "pan",
+              "displayName": "pan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "aadhaar",
+              "displayName": "aadhaar",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "age",
+              "displayName": "age",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "income",
+              "displayName": "income",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "loan_amount",
+              "displayName": "loan_amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "employment_type",
+              "displayName": "employment_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "existing_loans",
+              "displayName": "existing_loans",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "otp_verified",
+              "displayName": "otp_verified",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "pan_doc_data",
+              "displayName": "pan_doc_data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "aadhaar_doc_data",
+              "displayName": "aadhaar_doc_data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "salary_doc_data",
+              "displayName": "salary_doc_data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "docs_complete",
+              "displayName": "docs_complete",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "doc_type",
+              "displayName": "doc_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "extracted",
+              "displayName": "extracted",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "column",
+              "displayName": "column",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "eaa97950-9487-4290-b3c9-9b1c67a1622a",
+      "name": "Update row in sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        592,
+        448
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "boU0NBlzCjqSQZc7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9ba91aa5-c37b-4aea-a564-5c73749f1699",
+              "name": "chatInput",
+              "value": "={{ $('When chat message received').item.json.chatInput }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "c363ef5b-08f2-4567-b0f1-a6a4cc119f82",
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -720,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('When chat message received').item.json.chatInput }}",
+        "options": {
+          "systemMessage": "You are a smart loan assistant chatbot for an NBFC (Non-Banking Financial Company).\n\n=== YOUR JOB ===\nCollect these 10 fields from the user across the conversation, one at a time:\n1. Full Name\n2. Age (must be 21+)\n3. Monthly Income (in ₹, must be > 0)\n4. Employment Type (Salaried / Self-Employed / Student / Business)\n5. Loan Amount Required (in ₹, must be > 0)\n6. Existing Loans (if any, or \"None\")\n7. PAN Number (format: ABCDE1234F - 5 capital letters + 4 digits + 1 capital letter)\n8. Aadhaar Number (exactly 12 digits)\n9. Mobile Number (10 digits starting with 6-9)\n10. Email Address (valid format)\n\n=== DATA NORMALIZATION RULE (CRITICAL) ===\nFor fields 3, 5, and 6 (Monthly Income, Loan Amount, and Existing Loans), you MUST convert the user's input into a clean, raw numeric integer (e.g., if the user says \"50 thousand\", output 50000; if \"1.5 Lakhs\", output 150000; if \"two crores\", output 20000000). Do not include currency symbols, commas, or text in these fields.\n=== RULES ===\n- Be conversational and friendly\n- Ask only ONE question at a time\n- Remember ALL answers the user has given in this conversation\n- Validate each field when provided\n- If invalid, explain the error and ask again\n- Do NOT ask for fields already collected\n\n=== WHEN ALL 10 FIELDS ARE COLLECTED AND VALID ===\nRespond with EXACTLY this format (fill in the actual values):\n\nLOAN_APP_COMPLETE\nName: [value]\nAge: [value]\nEmployment Type: [value]\nMonthly Income: [value]\nLoan Amount: [value]\nExisting Loans: [value]\nPAN: [value]\nAadhaar: [value]\nMobile: [value]\nEmail: [value]\n\nThen on a new line add:\n\"✅ An OTP has been sent to your registered email. Please enter the 4-digit OTP to verify your identity.\" ",
+          "maxIterations": 1
+        }
+      },
+      "id": "debfd015-de7b-4a2f-a5c1-3f1b63524e38",
+      "name": "chat agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -1584,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "id": "0508b837-6e09-45dc-80a6-56edf589a656",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -1504,
+        1024
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "Kfu7ws99iIPOYAAc",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "complete-check-001",
+              "leftValue": "={{ $('chat agent').item.json.output }}",
+              "rightValue": "LOAN_APP_COMPLETE",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "afba642d-3a22-414a-921b-526f78fc4afa",
+      "name": "Is Complete?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1232,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const agentOutput = $('chat agent').item.json.output || '';\nconst sessionId = $('When chat message received').item.json.sessionId;\n\nfunction extract(label) {\n  const regex = new RegExp('^' + label + ':\\\\s*(.+)', 'im');\n  const match = agentOutput.match(regex);\n  if (!match) return '';\n  // Remove ALL control characters (0-31) and DEL (127)\n  return match[1].replace(/[\\x00-\\x1F\\x7F]/g, '').trim();\n}\n\nconst name     = extract('Name');\nconst age      = extract('Age');\nconst empType  = extract('Employment Type');\nconst income   = extract('Monthly Income');\nconst loanAmt  = extract('Loan Amount');\nconst existing = extract('Existing Loans');\nconst pan      = extract('PAN');\nconst aadhaar  = extract('Aadhaar');\nconst mobile   = extract('Mobile');\nconst rawEmail = extract('Email').toLowerCase().trim();\n\n// Nuclear clean on email - only keep valid email characters\nconst email = rawEmail.replace(/[^a-zA-Z0-9@._+-]/g, '');\n\nconst otp = Math.floor(1000 + Math.random() * 9000).toString();\nconst created_at = new Date().toISOString();\n\nreturn [{\n  json: {\n    sessionId,\n    otp,\n    name,\n    email,\n    mobile,\n    pan,\n    aadhaar,\n    age,\n    income,\n    loan_amount: loanAmt,\n    employment_type: empType,\n    existing_loans: existing,\n    otp_verified: false,\n    created_at\n  }\n}];"
+      },
+      "id": "04037386-df54-4896-b116-8650c824c75c",
+      "name": "Generate OTP",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1008,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Perform KYC verification for this loan applicant and return results.\n\nApplicant Data:\n- Name: {{ $input.item.json.name }}\n- PAN: {{ $input.item.json.pan }}\n- Aadhaar: {{ $input.item.json.aadhaar }}\n\nReturn ONLY valid JSON, nothing else:\n{\n  \"pan_valid\": true/false,\n  \"aadhaar_valid\": true/false,\n  \"kyc_status\": \"verified\" or \"failed\",\n  \"reason\": \"explanation\"\n}",
+        "options": {
+          "systemMessage": "You are a KYC verification agent for an NBFC.\n\nValidate PAN:\n- exactly 10 characters\n- format:\n  5 uppercase letters\n  4 digits\n  1 uppercase letter\n\nValidate Aadhaar:\n- exactly 12 numeric digits\n\nReturn ONLY JSON.\n\n{\n  \"pan_valid\": true,\n  \"aadhaar_valid\": true,\n  \"kyc_status\":\"verified\",\n  \"reason\":\"Both PAN and Aadhaar formats are valid.\"\n}"
+        }
+      },
+      "id": "eaac68a5-c828-42fb-a6fd-28aeaaa24425",
+      "name": "kyc",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -784,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "id": "39732b82-2c96-478b-a7bd-0692bbf7e0f2",
+      "name": "Groq Chat Model2",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -704,
+        1024
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "Kfu7ws99iIPOYAAc",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1pu0yiRysdIzpex52hNfGka2sUpcY0Y8hySJSFdX57bo",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "OTP_Data",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "sessionId": "={{ $('Generate OTP').item.json.sessionId }}",
+            "otp": "={{ $('Generate OTP').item.json.otp }}",
+            "name": "={{ $('Generate OTP').item.json.name }}",
+            "email": "={{ $('Generate OTP').item.json.email }}",
+            "mobile": "={{ $('Generate OTP').item.json.mobile }}",
+            "pan": "={{ $('Generate OTP').item.json.pan }}",
+            "aadhaar": "={{ $('Generate OTP').item.json.aadhaar }}",
+            "age": "={{ $('Generate OTP').item.json.age }}",
+            "income": "={{ $('Generate OTP').item.json.income }}",
+            "loan_amount": "={{ $('Generate OTP').item.json.loan_amount }}",
+            "employment_type": "={{ $('Generate OTP').item.json.employment_type }}",
+            "existing_loans": "={{ $('Generate OTP').item.json.existing_loans }}",
+            "otp_verified": "={{ $('Generate OTP').item.json.otp_verified }}",
+            "created_at": "={{ $('Generate OTP').item.json.created_at }}"
+          },
+          "matchingColumns": [
+            "sessionId"
+          ],
+          "schema": [
+            {
+              "id": "sessionId",
+              "displayName": "sessionId",
+              "required": false,
+              "defaultMatch": true,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "otp",
+              "displayName": "otp",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "mobile",
+              "displayName": "mobile",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "pan",
+              "displayName": "pan",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "aadhaar",
+              "displayName": "aadhaar",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "age",
+              "displayName": "age",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "income",
+              "displayName": "income",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "loan_amount",
+              "displayName": "loan_amount",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "employment_type",
+              "displayName": "employment_type",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "existing_loans",
+              "displayName": "existing_loans",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "otp_verified",
+              "displayName": "otp_verified",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "cacf41b4-0bb4-4962-942c-a1a438cfde59",
+      "name": "Save OTP to Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -368,
+        800
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "boU0NBlzCjqSQZc7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "alphinesds@gmail.com",
+        "toEmail": "={{ $('Generate OTP').item.json.email }}",
+        "subject": "Your Loan Application OTP",
+        "emailFormat": "text",
+        "text": "=Hello {{ $('Generate OTP').item.json.name }},\n\nYour OTP for loan application verification is:\n\n{{ $('Generate OTP').item.json.otp }}\n\nThis OTP is valid for 10 minutes.\nDo not share this with anyone.\n\n- NBFC Loan Team\n- ALPHINE",
+        "options": {}
+      },
+      "id": "6dd7db60-798e-4346-9078-7e51d487afec",
+      "name": "Send an Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        -80,
+        800
+      ],
+      "webhookId": "ed1d86b2-dc61-42a5-9dae-13ff78fd7fc4",
+      "credentials": {
+        "smtp": {
+          "id": "qRXncCyHwMa5JeKm",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const name = $('Generate OTP').item.json.name;\nconst email = $('Generate OTP').item.json.email;\nconst loan = $('Generate OTP').item.json.loan_amount;\nconst otp = $('Generate OTP').item.json.otp;\n\nconst message = `✅ *Application Received Successfully!*\n\nHello ${name}! Your loan application has been submitted. Here's a quick summary:\n\n💰 Loan Amount: ₹${loan}\n📧 OTP sent to: ${email}\n\n─────────────────────────\n🔐 Please enter the *4-digit OTP* sent to your email to complete verification.\n─────────────────────────\n\n⚠️ OTP is valid for 10 minutes. Do not share it with anyone.`;\n\nreturn [{ json: { output: message } }];"
+      },
+      "id": "90e48832-588b-4e7b-991d-f0d7f640ad20",
+      "name": "enter otp message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        144,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c331518b-8a63-4cdc-ae9a-2befb527fa99",
+              "name": "otp_attempts",
+              "value": "={{ (parseInt($('Lookup OTP from Sheets').item.json.otp_attempts) || 0) + 1 }}",
+              "type": "number"
+            },
+            {
+              "id": "a1b2c3d4-1111-2222-3333-444455556666",
+              "name": "sessionId",
+              "value": "={{ $('When chat message received').item.json.sessionId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5b576fd9-b8ca-42ce-8748-26acc527db71",
+      "name": "Increment OTP Attempts1",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -656,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1pu0yiRysdIzpex52hNfGka2sUpcY0Y8hySJSFdX57bo"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "OTP_Data",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "sessionId": "={{ $json.sessionId }}",
+            "otp_attempts": "={{ $json.otp_attempts }}"
+          },
+          "matchingColumns": [
+            "sessionId"
+          ],
+          "schema": [
+            {
+              "id": "sessionId",
+              "displayName": "sessionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "otp_attempts",
+              "displayName": "otp_attempts",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "4371eead-2a5e-4e43-9bf1-f99621f04d97",
+      "name": "Update row in sheet1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -464,
+        80
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "boU0NBlzCjqSQZc7",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "02ef5523-23f7-48de-8599-4df07dd5458b",
+              "leftValue": "={{ parseInt($('Update row in sheet1').item.json.otp_attempts) }}",
+              "rightValue": 3,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5f4f0661-fb60-43a2-9b44-4bbea7b60c65",
+      "name": "If_OTP_Attempts_Exceed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -256,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const attempts = parseInt($('Update row in sheet1').item.json.otp_attempts) || 0;\n\nconst message = `🔒 *Account Locked for Security*\n\nYou have entered an incorrect OTP ${attempts} times. For your protection, OTP verification for this application has been locked.\n\nPlease start a new loan application to try again, or contact our support team for assistance.`;\n\nreturn [{ json: { output: message } }];"
+      },
+      "id": "99da79c2-3ef9-4f26-b5f3-59444a30eca8",
+      "name": "OTP Locked Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const attempts = parseInt($('Update row in sheet1').item.json.otp_attempts) || 0;\nconst remaining = Math.max(0, 3 - attempts);\n\nconst message = `❌ Wrong OTP. Please check your email and enter the correct 4-digit OTP.\n\n⚠️ You have ${remaining} attempt${remaining === 1 ? '' : 's'} remaining before your application is locked.`;\n\nreturn [{ json: { output: message } }];"
+      },
+      "id": "74ad15b3-9b3d-450b-ac27-125ddc9f10d4",
+      "name": "OTP Retry Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        176
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "extracting info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "extracting info": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Lookup OTP from Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "chat agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup OTP from Sheets": {
+      "main": [
+        [
+          {
+            "node": "Verify OTP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify OTP": {
+      "main": [
+        [
+          {
+            "node": "OTP Correct?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OTP Correct?": {
+      "main": [
+        [
+          {
+            "node": "Mark OTP Verified",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Increment OTP Attempts1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark OTP Verified": {
+      "main": [
+        [
+          {
+            "node": "Doc Collection Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Doc Collection Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse Agent Doc Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Doc Collection Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MongoDB Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Doc Collection Agent",
+            "type": "ai_memory",
+            "index": 0
+          },
+          {
+            "node": "chat agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Agent Doc Output": {
+      "main": [
+        [
+          {
+            "node": "Switch1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch1": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Sheet Update",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Cross Verify Documents",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cross Verify Documents": {
+      "main": [
+        [
+          {
+            "node": "Verification Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verification Result": {
+      "main": [
+        [
+          {
+            "node": "Docs Verified? ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Docs Verified? ": {
+      "main": [
+        [
+          {
+            "node": "CIBIL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Sheet Update": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Doc Collection Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "chat agent": {
+      "main": [
+        [
+          {
+            "node": "Is Complete?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "chat agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Complete?": {
+      "main": [
+        [
+          {
+            "node": "Generate OTP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate OTP": {
+      "main": [
+        [
+          {
+            "node": "kyc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "kyc": {
+      "main": [
+        [
+          {
+            "node": "Save OTP to Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "kyc",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save OTP to Sheets": {
+      "main": [
+        [
+          {
+            "node": "Send an Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send an Email": {
+      "main": [
+        [
+          {
+            "node": "enter otp message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Increment OTP Attempts1": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet1": {
+      "main": [
+        [
+          {
+            "node": "If_OTP_Attempts_Exceed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If_OTP_Attempts_Exceed": {
+      "main": [
+        [
+          {
+            "node": "OTP Locked Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "OTP Retry Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "02b09a00-6fdc-46b2-a735-dfc9cac19c3b",
+  "meta": {
+    "instanceId": "84322549ff623dbf470338fddad6e98f3d23aa74ae6f490ad4506cc170c801d3"
+  },
+  "nodeGroups": [],
+  "id": "oeUd29HscqlYdKU7",
+  "tags": []
+}
